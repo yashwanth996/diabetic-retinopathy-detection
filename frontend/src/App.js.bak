@@ -1,0 +1,572 @@
+import React, { useState, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import './App.css';
+
+// API Base URL
+const API_URL = 'http://localhost:8000';
+
+function App() {
+  const [token, setToken] = useState(localStorage.getItem('token'));
+  
+  useEffect(() => {
+    if (token) {
+      localStorage.setItem('token', token);
+    } else {
+      localStorage.removeItem('token');
+    }
+  }, [token]);
+
+  return (
+    <Router>
+      <div className="app">
+        <Routes>
+          <Route 
+            path="/" 
+            element={token ? <Navigate to="/dashboard" /> : <Navigate to="/signin" />} 
+          />
+          <Route 
+            path="/signup" 
+            element={token ? <Navigate to="/dashboard" /> : <SignUp setToken={setToken} />} 
+          />
+          <Route 
+            path="/signin" 
+            element={token ? <Navigate to="/dashboard" /> : <SignIn setToken={setToken} />} 
+          />
+          <Route 
+            path="/dashboard" 
+            element={token ? <Dashboard token={token} setToken={setToken} /> : <Navigate to="/signin" />} 
+          />
+        </Routes>
+      </div>
+    </Router>
+  );
+}
+
+// ============== Sign Up Component ==============
+
+function SignUp({ setToken }) {
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+
+    if (password !== confirmPassword) {
+      setError('Passwords do not match');
+      return;
+    }
+
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      await axios.post(`${API_URL}/signup`, {
+        username,
+        email,
+        password
+      });
+      
+      const loginResponse = await axios.post(
+        `${API_URL}/token`,
+        new URLSearchParams({
+          username,
+          password
+        }),
+        {
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+        }
+      );
+      
+      setToken(loginResponse.data.access_token);
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Registration failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="auth-container">
+      <div className="auth-card">
+        <h1>Diabetic Retinopathy Detection</h1>
+        <h2>Sign Up</h2>
+        
+        {error && <div className="error-message">{error}</div>}
+        
+        <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label>Username</label>
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
+              minLength="3"
+            />
+          </div>
+          
+          <div className="form-group">
+            <label>Email</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
+          
+          <div className="form-group">
+            <label>Password</label>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength="6"
+            />
+          </div>
+          
+          <div className="form-group">
+            <label>Confirm Password</label>
+            <input
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+              minLength="6"
+            />
+          </div>
+          
+          <button type="submit" disabled={loading}>
+            {loading ? 'Creating Account...' : 'Sign Up'}
+          </button>
+        </form>
+        
+        <p className="auth-link">
+          Already have an account? <a href="/signin">Sign In</a>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ============== Sign In Component ==============
+
+function SignIn({ setToken }) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+
+    try {
+      const response = await axios.post(
+        `${API_URL}/token`,
+        new URLSearchParams({
+          username,
+          password
+        }),
+        {
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+        }
+      );
+      
+      setToken(response.data.access_token);
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Invalid username or password');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="auth-container">
+      <div className="auth-card">
+        <h1>Diabetic Retinopathy Detection</h1>
+        <h2>Sign In</h2>
+        
+        {error && <div className="error-message">{error}</div>}
+        
+        <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label>Username</label>
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
+            />
+          </div>
+          
+          <div className="form-group">
+            <label>Password</label>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </div>
+          
+          <button type="submit" disabled={loading}>
+            {loading ? 'Signing In...' : 'Sign In'}
+          </button>
+        </form>
+        
+        <p className="auth-link">
+          Don't have an account? <a href="/signup">Sign Up</a>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ============== Info Box Component ==============
+
+function InfoBox() {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div className="info-box-container">
+      <button className="info-toggle-btn" onClick={() => setIsOpen(!isOpen)}>
+        ℹ️ {isOpen ? 'Hide Info' : 'About Diabetic Retinopathy'}
+      </button>
+      
+      {isOpen && (
+        <div className="info-box">
+          <div className="info-section">
+            <h3>👁️ What is Diabetic Retinopathy?</h3>
+            <p>
+              Diabetic Retinopathy (DR) is a diabetes complication that affects eyes. 
+              It's caused by damage to the blood vessels of the light-sensitive tissue at the back of the eye (retina).
+            </p>
+            <p>
+              At first, diabetic retinopathy may cause no symptoms or only mild vision problems. 
+              However, it can eventually cause blindness.
+            </p>
+          </div>
+
+          <div className="info-section">
+            <h3>⚠️ Causes & Risk Factors</h3>
+            <ul>
+              <li><strong>High Blood Sugar:</strong> Uncontrolled diabetes damages retinal blood vessels</li>
+              <li><strong>Duration of Diabetes:</strong> Risk increases with longer diabetes duration</li>
+              <li><strong>Poor Blood Sugar Control:</strong> Unmanaged glucose levels worsen the condition</li>
+              <li><strong>High Blood Pressure:</strong> Combined with diabetes increases risk</li>
+              <li><strong>High Cholesterol:</strong> Contributes to blood vessel damage</li>
+              <li><strong>Pregnancy:</strong> Can worsen diabetic retinopathy</li>
+            </ul>
+          </div>
+
+          <div className="info-section">
+            <h3>🛡️ Prevention Tips</h3>
+            <ul>
+              <li><strong>Control Blood Sugar:</strong> Keep your glucose levels in target range</li>
+              <li><strong>Monitor Blood Pressure:</strong> Maintain healthy blood pressure levels</li>
+              <li><strong>Regular Exercise:</strong> Helps control diabetes and improves circulation</li>
+              <li><strong>Healthy Diet:</strong> Eat vegetables, fruits, and whole grains</li>
+              <li><strong>Quit Smoking:</strong> Smoking increases risk of diabetes complications</li>
+              <li><strong>Regular Eye Exams:</strong> Get annual dilated eye exams</li>
+              <li><strong>Manage Cholesterol:</strong> Keep cholesterol levels under control</li>
+            </ul>
+          </div>
+
+          <div className="info-section warning">
+            <h3>🚨 Warning Signs</h3>
+            <ul>
+              <li>Floaters (dark spots) in your vision</li>
+              <li>Blurred or wavy vision</li>
+              <li>Dark or empty areas in vision</li>
+              <li>Vision loss</li>
+              <li>Difficulty seeing at night</li>
+            </ul>
+            <p className="info-cta">
+              If you experience any of these symptoms, consult an eye doctor immediately!
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============== Sidebar Component ==============
+
+function Sidebar({ isOpen, setIsOpen, activeSection, setActiveSection, handleLogout }) {
+  return (
+    <>
+      <div className={`sidebar-overlay ${isOpen ? 'active' : ''}`} onClick={() => setIsOpen(false)} />
+      <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
+        <div className="sidebar-header">
+          <h2>DR Detection</h2>
+          <button className="close-btn" onClick={() => setIsOpen(false)}>×</button>
+        </div>
+        
+        <nav className="sidebar-nav">
+          <button 
+            className={`nav-item ${activeSection === 'dashboard' ? 'active' : ''}`}
+            onClick={() => { setActiveSection('dashboard'); setIsOpen(false); }}
+          >
+            <span className="nav-icon">📊</span>
+            <span className="nav-text">Dashboard</span>
+          </button>
+          
+          <button 
+            className={`nav-item ${activeSection === 'upload' ? 'active' : ''}`}
+            onClick={() => { setActiveSection('upload'); setIsOpen(false); }}
+          >
+            <span className="nav-icon">📤</span>
+            <span className="nav-text">Upload Image</span>
+          </button>
+        </nav>
+        
+        <div className="sidebar-footer">
+          <button className="logout-btn-sidebar" onClick={handleLogout}>
+            <span className="nav-icon">🚪</span>
+            <span className="nav-text">Logout</span>
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+// ============== Dashboard Component ==============
+
+function Dashboard({ token, setToken }) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState('dashboard');
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [history, setHistory] = useState([]);
+  const navigate = useNavigate();
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setSelectedFile(file);
+      setPreview(URL.createObjectURL(file));
+      setResult(null);
+      setError('');
+    }
+  };
+
+  const handlePredict = async () => {
+    if (!selectedFile) {
+      setError('Please select an image first');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+
+    try {
+      const response = await axios.post(`${API_URL}/predict`, formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      const predictionResult = response.data;
+      setResult(predictionResult);
+      
+      setHistory(prev => [{
+        id: Date.now(),
+        filename: selectedFile.name,
+        prediction: predictionResult.prediction,
+        confidence: predictionResult.confidence,
+        message: predictionResult.message,
+        timestamp: predictionResult.timestamp
+      }, ...prev]);
+      
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Prediction failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    setToken(null);
+    navigate('/signin');
+  };
+
+  return (
+    <div className="dashboard-layout">
+      <Sidebar 
+        isOpen={sidebarOpen} 
+        setIsOpen={setSidebarOpen}
+        activeSection={activeSection}
+        setActiveSection={setActiveSection}
+        handleLogout={handleLogout}
+      />
+      
+      <div className="dashboard-main">
+        <header className="dashboard-header">
+          <button className="hamburger-btn" onClick={() => setSidebarOpen(true)}>
+            <span></span>
+            <span></span>
+            <span></span>
+          </button>
+          <h1>Diabetic Retinopathy Detection</h1>
+        </header>
+
+        <main className="dashboard-content">
+          {activeSection === 'dashboard' && (
+            <div className="section-container">
+              <h2>Welcome to DR Detection System</h2>
+              <p className="welcome-text">
+                Upload a retinal image to detect diabetic retinopathy using our AI-powered VGG16 model.
+              </p>
+              
+              <InfoBox />
+                <div className="history-section">
+                  <h3>Recent Predictions</h3>
+                  <div className="history-grid">
+                    {history.slice(0, 6).map(item => (
+                      <div 
+                        key={item.id} 
+                        className={`history-card ${item.prediction === 1 ? 'dr-detected' : 'no-dr'}`
+                      }
+                      >
+                        <div className="history-card-header">
+                          <span className={`status-badge ${item.prediction === 1 ? 'dr' : 'no-dr'}`}>
+                            {item.prediction === 1 ? 'DR Detected' : 'No DR'}
+                          </span>
+                          <span className="confidence-badge">{item.confidence}%</span>
+                        </div>
+                        <p className="history-filename">{item.filename}</p>
+                        <p className="history-time">{new Date(item.timestamp).toLocaleString()}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              
+              <div className="quick-stats">
+                <div className="stat-card">
+                  <span className="stat-number">{history.length}</span>
+                  <span className="stat-label">Total Predictions</span>
+                </div>
+                <div className="stat-card">
+                  <span className="stat-number">
+                    {history.filter(h => h.prediction === 1).length}
+                  </span>
+                  <span className="stat-label">DR Cases</span>
+                </div>
+                <div className="stat-card">
+                  <span className="stat-number">
+                    {history.filter(h => h.prediction === 0).length}
+                  </span>
+                  <span className="stat-label">Normal Cases</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeSection === 'upload' && (
+            <div className="section-container">
+              <h2>Upload Retinal Image</h2>
+              
+              <div className="upload-card">
+                <div className="upload-area">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleFileChange}
+                    id="file-input"
+                    style={{ display: 'none' }}
+                  />
+                  <label htmlFor="file-input" className="file-label">
+                    {preview ? (
+                      <img src={preview} alt="Preview" className="preview-image" />
+                    ) : (
+                      <div className="upload-placeholder">
+                        <span className="upload-icon">🖼️</span>
+                        <p>Click to select an image</p>
+                        <p className="upload-hint">Supported: JPEG, PNG</p>
+                      </div>
+                    )}
+                  </label>
+                </div>
+
+                {selectedFile && (
+                  <div className="file-info">
+                    <p>📄 Selected: {selectedFile.name}</p>
+                  </div>
+                )}
+
+                <button 
+                  className="analyze-btn" 
+                  onClick={handlePredict}
+                  disabled={!selectedFile || loading}
+                >
+                  {loading ? '🔄 Analyzing...' : '🔍 Analyze Image'}
+                </button>
+
+                {error && <div className="error-message">{error}</div>}
+              </div>
+
+              {result && (
+                <div className="result-section">
+                  <h3>Prediction Result</h3>
+                  <div className={`result-card ${result.prediction === 1 ? 'dr-detected' : 'no-dr'}`}>
+                    <div className="result-icon">
+                      {result.prediction === 1 ? '⚠️' : '✅'}
+                    </div>
+                    <div className="result-content">
+                      <h4>{result.message}</h4>
+                      <p className="confidence">
+                        Confidence: <strong>{result.confidence}%</strong>
+                      </p>
+                      <p className="timestamp">
+                        Analyzed at: {new Date(result.timestamp).toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
+                  
+                  {result.prediction === 1 && (
+                    <div className="dr-warning-box">
+                      <h4>⚠️ Important Notice</h4>
+                      <p>
+                        This image shows signs of diabetic retinopathy. Please consult an eye doctor 
+                        or healthcare professional immediately for proper diagnosis and treatment.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+export default App;
